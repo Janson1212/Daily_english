@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><!--WRAP-->
 <title>Three a Day</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="manifest" href="manifest.webmanifest"><!--WRAP-->
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><!--WRAP-->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><!--WRAP-->
+<meta name="theme-color" content="#edf0f5" media="(prefers-color-scheme: light)"><!--WRAP-->
+<meta name="theme-color" content="#0e1320" media="(prefers-color-scheme: dark)"><!--WRAP-->
+<meta name="mobile-web-app-capable" content="yes"><!--WRAP-->
+<meta name="apple-mobile-web-app-capable" content="yes"><!--WRAP-->
+<meta name="apple-mobile-web-app-title" content="Three a Day"><!--WRAP-->
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><!--WRAP-->
+<style>:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }</style><!--WRAP-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
@@ -22,6 +32,8 @@
   --mark-ink: #15203a;
   --ok: #1d7f54;
   --ok-soft: #dcf2e7;
+  --flame: #c2410c;
+  --flame-soft: #fdeadb;
   --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -29,13 +41,13 @@
   :root:not([data-theme="light"]) {
     --bg: #0e1320; --surface: #171e2e; --ink: #e7ebf4; --muted: #98a1b6; --line: #28324a;
     --accent: #93a6ff; --accent-soft: #222c4d; --mark: #5a4a12; --mark-ink: #fff3c4;
-    --ok: #63d19f; --ok-soft: #173528; color-scheme: dark;
+    --ok: #63d19f; --ok-soft: #173528; --flame: #fb9a5b; --flame-soft: #3a2216; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0e1320; --surface: #171e2e; --ink: #e7ebf4; --muted: #98a1b6; --line: #28324a;
   --accent: #93a6ff; --accent-soft: #222c4d; --mark: #5a4a12; --mark-ink: #fff3c4;
-  --ok: #63d19f; --ok-soft: #173528; color-scheme: dark;
+  --ok: #63d19f; --ok-soft: #173528; --flame: #fb9a5b; --flame-soft: #3a2216; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -142,6 +154,27 @@ mark {
 .learn svg { width: 1rem; height: 1rem; }
 .card.done .learn { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 
+.brand .meta { display: flex; align-items: center; gap: 0.5rem; }
+.streak {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  font-size: 0.78rem; font-weight: 600; color: var(--flame);
+  background: var(--flame-soft); border-radius: 999px; padding: 0.15rem 0.55rem 0.15rem 0.4rem;
+}
+.streak svg { width: 0.9rem; height: 0.9rem; }
+
+.install {
+  background: var(--accent-soft); border-radius: 14px; padding: 0.85rem 1rem;
+  display: grid; gap: 0.6rem; font-size: 0.9rem;
+}
+.install strong { font-weight: 600; }
+.install p { margin: 0.15rem 0 0; color: var(--muted); }
+.install-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.install-actions button {
+  border-radius: 999px; padding: 0.4rem 0.9rem; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
+}
+.install-actions .primary { background: var(--accent); color: var(--surface); }
+
 .foot { text-align: center; font-size: 0.8rem; color: var(--muted); }
 .foot p { margin: 0.2rem 0; }
 
@@ -155,8 +188,22 @@ mark {
 <main>
   <header class="brand">
     <h1>Three<span>·</span>a<span>·</span>Day</h1>
-    <div class="count" id="count"></div>
+    <div class="meta">
+      <span class="streak" id="streak" hidden></span>
+      <span class="count" id="count"></span>
+    </div>
   </header>
+
+  <aside class="install" id="install" hidden>
+    <div>
+      <strong>Add Three a Day to your home screen</strong>
+      <p id="install-how"></p>
+    </div>
+    <div class="install-actions">
+      <button class="primary" id="install-btn" type="button" hidden>Install</button>
+      <button id="install-close" type="button">Not now</button>
+    </div>
+  </aside>
 
   <nav class="datebar" aria-label="Choose day">
     <button class="nav" id="prev" type="button" aria-label="Previous day">
@@ -181,233 +228,8 @@ mark {
   </footer>
 </main>
 
+<script src="words.js"></script>
 <script>
-// Each entry: [word, part of speech, meaning, synonyms, common pattern, [[situation, sentence with *word* marked], ×3]]
-// Level 1: everyday words you'll hear all the time
-const W1 = [
-["figure out","phrasal verb","To understand something or find the answer after thinking about it.",["work out","solve","make sense of"],"figure out how / why / what …",[["Work","I still can't *figure out* why the report won't print."],["Travel","We used the map to *figure out* which bus goes downtown."],["Friends","Let's *figure out* a time that works for everyone."]]],
-["afford","verb","To have enough money (or time) to pay for or do something.",["pay for","manage","have the means"],"can't afford (to do) …",[["Money","I can't *afford* a new phone right now."],["Work","We can't *afford* to miss this deadline."],["Family","If we cook at home more, we can *afford* a nicer vacation."]]],
-["hassle","noun","Something annoying that takes extra time or effort.",["bother","pain","inconvenience"],"it's a hassle to … / no hassle",[["Travel","Changing trains twice was such a *hassle*."],["Shopping","Returning things online was less of a *hassle* than I expected."],["Friends","It's no *hassle* — I'm driving past your place anyway."]]],
-["convenient","adjective","Easy, useful, or fitting well with your plans.",["handy","easy","suitable"],"convenient for someone / at a convenient time",[["Home","The new supermarket is really *convenient* — it's right around the corner."],["Meeting","Is 3 p.m. *convenient* for you?"],["Online","Paying with my phone is so *convenient*."]]],
-["awkward","adjective","Uncomfortable or embarrassing; also hard to handle.",["uncomfortable","embarrassing","clumsy"],"an awkward silence / moment / situation",[["Friends","There was an *awkward* silence after he told the joke."],["Work","It's *awkward* to ask my boss for another day off."],["Home","This box is an *awkward* shape to carry."]]],
-["deal with","phrasal verb","To take action to solve a problem or handle a person or situation.",["handle","manage","take care of"],"deal with a problem / a customer / stress",[["Work","I'll *deal with* the client's complaint this afternoon."],["Health","Running helps me *deal with* stress."],["Customer service","I need someone who can *deal with* my refund."]]],
-["run out of","phrasal verb","To use all of something so there is none left.",["use up","be out of","be low on"],"run out of time / money / milk",[["Home","We've *run out of* milk — can you grab some?"],["School","I *ran out of* time and couldn't finish the last question."],["Phone","My phone is about to *run out of* battery."]]],
-["remind","verb","To make someone remember something.",["prompt","jog someone's memory"],"remind someone to do / about / of …",[["Family","Can you *remind* me to call Grandma tonight?"],["Email","Just a quick note to *remind* you about tomorrow's meeting."],["Friends","That song *reminds* me of our road trip."]]],
-["worth","adjective","Good or useful enough to justify the cost, time, or effort.",["worthwhile","valuable"],"worth it / worth + -ing",[["Restaurant","The wait was long, but the food was totally *worth* it."],["Travel","Is the museum *worth* visiting?"],["Shopping","Good shoes are *worth* paying extra for."]]],
-["confirm","verb","To say or show that something is definitely true or arranged.",["verify","check","make sure"],"confirm a booking / appointment / that …",[["Restaurant","I'm calling to *confirm* our reservation for 7:30."],["Email","Could you *confirm* that you received the files?"],["Travel","The airline sent a text to *confirm* my flight."]]],
-["available","adjective","Free to talk, be used, or be bought.",["free","open","in stock"],"available for … / available to do …",[["Meeting","Are you *available* for a quick call this afternoon?"],["Shopping","Sorry, that size isn't *available* online."],["Restaurant","Do you have a table *available* for four?"]]],
-["mention","verb","To say something briefly, without many details.",["bring up","refer to","note"],"as I mentioned … / mention something to someone",[["Email","As I *mentioned* in my last email, the price has changed."],["Family","Did Mom *mention* what time she's arriving?"],["Health","*Mention* any allergies to the doctor."]]],
-["sort out","phrasal verb","To solve a problem or put something in order.",["fix","resolve","organize"],"sort out a problem / the details",[["Customer service","The bank *sorted out* the mistake on my account."],["Home","I need to *sort out* my closet this weekend."],["Travel","Don't worry about the tickets — I'll *sort it out*."]]],
-["recommend","verb","To suggest something because you think it's good.",["suggest","advise","endorse"],"recommend + -ing / recommend something to someone",[["Restaurant","What do you *recommend*? It's my first time here."],["Travel","I'd *recommend* booking the tour in advance."],["Health","The doctor *recommended* that I drink more water."]]],
-["grab","verb (informal)","To get or take something quickly.",["get","pick up","snatch"],"grab a coffee / a bite / a seat",[["Friends","Want to *grab* a coffee after class?"],["Food","I'll just *grab* a sandwich for lunch."],["Travel","*Grab* a seat — the train leaves in two minutes."]]],
-["catch up","phrasal verb","To talk with someone to hear their news; or to reach the level you should be at.",["get up to speed","reconnect","chat"],"catch up with someone / catch up on something",[["Friends","We should *catch up* soon — it's been ages!"],["School","I missed a week, so I need to *catch up* on homework."],["Work","Let's *catch up* after the meeting to go over the details."]]],
-["drop by","phrasal verb","To visit someone briefly and informally.",["stop by","pop in","swing by"],"drop by (someone's place)",[["Friends","*Drop by* anytime — I'm home all weekend."],["Work","I'll *drop by* your desk after lunch."],["Family","Grandpa *dropped by* with some fruit from his garden."]]],
-["get along","phrasal verb","To have a friendly relationship.",["get on","be on good terms","click"],"get along with someone",[["Work","I *get along* really well with my coworkers."],["Family","My brother and I didn't *get along* as kids."],["Home","Do your two cats *get along*?"]]],
-["go over","phrasal verb","To check or look at something carefully.",["review","look over","check"],"go over the plan / your notes",[["Work","Let's *go over* the plan one more time."],["School","I *went over* my notes before the test."],["Restaurant","Can we *go over* the bill? I think there's a mistake."]]],
-["hang out","phrasal verb (informal)","To spend relaxed time with someone.",["spend time","get together","chill"],"hang out with someone",[["Friends","We usually *hang out* at the park on Sundays."],["Online","Teens *hang out* online more than at the mall now."],["Family","I love *hanging out* with my little cousins."]]],
-["look forward to","phrasal verb","To feel happy and excited about something that's coming.",["can't wait for","anticipate"],"look forward to + noun / -ing",[["Email","I *look forward to* hearing from you."],["Travel","I'm really *looking forward to* the beach."],["Friends","*Looking forward to* seeing you on Saturday!"]]],
-["make sense","phrase","To be clear and easy to understand; or to be a smart choice.",["add up","be logical","be clear"],"it makes sense to … / does that make sense?",[["School","Your explanation finally *makes sense* to me."],["Shopping","It *makes sense* to buy the bigger pack — it's cheaper per item."],["Meeting","Does that *make sense*, or should I explain again?"]]],
-["notice","verb","To see or become aware of something.",["spot","see","realize"],"notice that … / notice something",[["Friends","Did you *notice* she cut her hair?"],["Work","I *noticed* a typo on the first slide."],["Health","Have you *noticed* any changes since you started the medicine?"]]],
-["pick up","phrasal verb","To collect someone or something; or to learn something casually.",["collect","fetch","learn"],"pick someone up / pick up a skill",[["Family","Can you *pick up* the kids from school today?"],["Travel","I *picked up* some Spanish while living in Madrid."],["Shopping","I'll *pick up* some bread on the way home."]]],
-["prefer","verb","To like one thing more than another.",["would rather","favor","lean toward"],"prefer A to B / prefer to do …",[["Food","I *prefer* tea to coffee."],["Meeting","Would you *prefer* to meet online or in person?"],["Travel","I *prefer* the window seat."]]],
-["rush","verb / noun","To do something or go somewhere very quickly.",["hurry","race","dash"],"no rush / in a rush",[["Work","No *rush* — send it whenever you're ready."],["Travel","We *rushed* to the gate and just made it."],["Food","Don't *rush* your lunch; take your time."]]],
-["set up","phrasal verb","To prepare, arrange, or install something.",["arrange","organize","install"],"set up a meeting / an account",[["Home","Can you help me *set up* the new Wi-Fi router?"],["Work","I'll *set up* a meeting for next week."],["Online","They *set up* a group chat for the trip."]]],
-["suggest","verb","To give an idea for someone to think about.",["propose","recommend","put forward"],"suggest + -ing / suggest (that) we …",[["Friends","I *suggest* we leave early to avoid traffic."],["Restaurant","Can you *suggest* a wine that goes with fish?"],["Meeting","Can I *suggest* a different approach?"]]],
-["take care of","phrase","To look after someone or something; to handle a task.",["look after","handle","deal with"],"take care of someone / something",[["Family","Who's *taking care of* the dog while you're away?"],["Work","Don't worry, I'll *take care of* the booking."],["Health","*Take care of* yourself and get some rest."]]],
-["upset","adjective","Unhappy, worried, or annoyed about something.",["hurt","unhappy","annoyed"],"upset about / with … / an upset stomach",[["Friends","She was *upset* that nobody remembered her birthday."],["Health","I've got an *upset* stomach from that curry."],["Work","The client was *upset* about the delay."]]],
-["wonder","verb","To think about something and want to know more.",["ask yourself","be curious"],"I wonder if … / I was wondering if you could …",[["Email","I was *wondering* if you could send me the slides."],["Friends","I *wonder* what she's doing now."],["Travel","I *wonder* if the shops are open on Sunday."]]],
-["basically","adverb","Used to give the main point in a simple way.",["essentially","in short","mainly"],"",[["Friends","*Basically*, we got lost and ended up at the beach."],["Work","The new system is *basically* the same as the old one."],["Food","This dish is *basically* rice, egg, and vegetables."]]],
-["apparently","adverb","According to what you've heard; it seems.",["it seems","reportedly","supposedly"],"",[["Friends","*Apparently*, the new café is really good."],["Work","*Apparently* the meeting has been moved to Friday."],["Travel","*Apparently*, it rains a lot here in April."]]],
-["lately","adverb","Recently; in the last few days or weeks.",["recently","these days"],"",[["Friends","What have you been up to *lately*?"],["Health","I've been sleeping badly *lately*."],["Work","Work has been quieter *lately*."]]],
-["instead","adverb","In place of something else.",["rather","as an alternative"],"instead of + noun / -ing",[["Food","Let's cook at home *instead* of ordering out."],["Travel","The train was canceled, so we took a bus *instead*."],["Health","Try water *instead* of soda."]]],
-["skip","verb","To not do or have something you usually do.",["miss","leave out","pass on"],"skip breakfast / class / a step",[["Food","Don't *skip* breakfast — you'll be hungry by ten."],["School","I *skipped* the first chapter because I already knew it."],["Online","You can *skip* the ad after five seconds."]]],
-["split","verb","To share something, especially a cost, between people.",["share","divide","go halves"],"split the bill / the cost",[["Restaurant","Shall we *split* the bill?"],["Travel","We *split* the cost of the taxi."],["Home","My roommate and I *split* the housework."]]],
-["spare","adjective / verb","Extra and not being used; or to give some time or money.",["extra","free","leftover"],"spare time / can you spare …?",[["Home","We have a *spare* room if you want to stay."],["Work","Can you *spare* five minutes?"],["Friends","What do you do in your *spare* time?"]]],
-["tricky","adjective","Difficult and needing care.",["difficult","awkward","tough"],"",[["Work","It's a *tricky* problem, but we'll solve it."],["Friends","Telling him the truth will be *tricky*."],["Travel","Parking here is *tricky* on weekends."]]],
-["turn out","phrasal verb","To happen or end in a certain way, often a surprising one.",["end up","prove to be"],"it turns out (that) … / turn out to be …",[["Friends","It *turned out* we went to the same school!"],["Food","The cake *turned out* better than I expected."],["Work","The problem *turned out* to be a loose cable."]]],
-["used to","verb phrase","Something that was true or happened regularly in the past, but not now.",["once","formerly"],"used to + verb (past habit) · be used to + -ing (familiar with)",[["Family","I *used to* live with my grandparents."],["Work","I'm *used to* waking up early now."],["Food","This *used to* be my favorite restaurant."]]],
-["bother","verb","To annoy or disturb someone; or to make the effort to do something.",["disturb","annoy","trouble"],"sorry to bother you / don't bother",[["Work","Sorry to *bother* you, but do you have a minute?"],["Home","Does the noise *bother* you?"],["Friends","Don't *bother* cooking — I'll bring food."]]],
-["leftovers","noun","Food that is left after a meal.",["remains","extras"],"",[["Food","We're having *leftovers* for lunch."],["Work","I brought last night's *leftovers* to the office."],["Restaurant","Can I take the *leftovers* home?"]]],
-["on purpose","phrase","Deliberately; not by accident.",["deliberately","intentionally"],"",[["Friends","Sorry, I didn't do it *on purpose*!"],["Home","I think the cat knocks things over *on purpose*."],["Work","We left the date open *on purpose*."]]],
-["patient","adjective","Able to wait calmly without getting annoyed.",["calm","tolerant","understanding"],"be patient with someone",[["Family","Be *patient* with him — he's only four."],["Customer service","Thank you for being *patient* while we fix the issue."],["School","Learning a language takes time, so be *patient*."]]],
-["plenty","pronoun","A lot; more than enough.",["lots","loads","more than enough"],"plenty of …",[["Travel","Relax — we have *plenty* of time."],["Food","Take some more, there's *plenty*."],["Work","There are *plenty* of ways to fix this."]]],
-["pretend","verb","To act as if something is true when it isn't.",["fake","act","make believe"],"pretend to … / pretend (that) …",[["Friends","I *pretended* to like the gift."],["Family","The kids love to *pretend* they're pirates."],["Work","Don't *pretend* you understand — just ask."]]],
-["realize","verb","To suddenly understand or become aware of something.",["notice","understand","become aware"],"realize (that) …",[["Travel","I *realized* I'd left my passport at the hotel."],["Friends","I didn't *realize* it was your birthday — happy birthday!"],["Work","Do you *realize* how much time this saves?"]]],
-["refund","noun / verb","Money given back to you, for example when you return something.",["money back","reimbursement"],"get a refund / a full refund",[["Shopping","Can I get a *refund* if it doesn't fit?"],["Travel","The airline *refunded* our tickets after the cancellation."],["Online","The *refund* should appear in 3–5 business days."]]],
-["run into","phrasal verb","To meet someone by chance; or to have a problem.",["bump into","come across","encounter"],"run into someone / run into problems",[["Friends","I *ran into* my old teacher at the supermarket."],["Work","We *ran into* some problems with the software."],["Travel","We *ran into* heavy traffic on the way."]]],
-["stressed","adjective","Feeling worried and unable to relax.",["anxious","tense","under pressure"],"stressed (out) about …",[["Work","I'm really *stressed* about the deadline."],["School","Exam week makes everyone *stressed out*."],["Home","Don't get *stressed* about the mess; we'll clean it later."]]],
-["supposed to","phrase","Expected or planned to do something (often when it doesn't happen).",["meant to","expected to"],"be supposed to + verb",[["Work","I was *supposed to* finish this yesterday."],["Travel","The train is *supposed to* arrive at six."],["Health","You're *supposed to* take this medicine with food."]]],
-["tight","adjective","With very little money, time, or space.",["limited","short","cramped"],"money's tight / a tight schedule",[["Money","Money's a bit *tight* this month."],["Work","The schedule is *tight*, but we can do it."],["Shopping","These jeans are too *tight*."]]],
-["update","noun / verb","The newest information about something.",["news","the latest","report"],"give someone an update / keep someone updated",[["Work","Any *updates* on the project?"],["Online","My phone needs a software *update*."],["Family","Keep me *updated* on how the interview goes!"]]],
-["anyway","adverb","Used to change the subject, get back to the main point, or say something is still true.",["anyhow","in any case","regardless"],"",[["Friends","*Anyway*, enough about me — how are you?"],["Food","I wasn't hungry, but I ate it *anyway*."],["Phone","*Anyway*, I'd better go. Talk later!"]]],
-["exhausted","adjective","Extremely tired.",["worn out","drained","wiped out"],"",[["Work","I'm *exhausted* after that 12-hour shift."],["Family","The baby kept us up all night; we're *exhausted*."],["Health","I felt *exhausted* after my first gym class."]]],
-["manage","verb","To succeed in doing something difficult; or to be in control of something.",["cope","handle","succeed"],"manage to do …",[["Travel","We *managed* to catch the last train."],["Work","She *manages* a team of ten people."],["Money","How do you *manage* on such a small budget?"]]],
-["nervous","adjective","Worried or a little afraid about something.",["anxious","uneasy","on edge"],"nervous about …",[["Work","I'm *nervous* about my job interview tomorrow."],["Travel","She gets *nervous* on planes."],["Friends","I was so *nervous* on our first date."]]],
-["issue","noun","A problem, or a topic people discuss.",["problem","matter","concern"],"have an issue with … / no issue",[["Customer service","I'm having an *issue* with my order."],["Work","Is there an *issue* with the printer again?"],["Friends","No *issue* — I can pick you up."]]],
-["handle","verb","To deal with a situation, person, or task.",["deal with","manage","cope with"],"handle a problem / a customer",[["Work","Can you *handle* the phones while I'm at lunch?"],["Family","I can't *handle* any more noise today!"],["Customer service","She *handled* the angry customer really well."]]],
-["deadline","noun","The time by which something must be finished.",["due date","time limit"],"meet / miss a deadline",[["Work","The *deadline* for the report is Friday at noon."],["School","I asked my teacher to extend the *deadline*."],["Money","The *deadline* to pay your taxes is next week."]]],
-["budget","noun","A plan for how much money you can spend.",["spending plan","allowance"],"on a budget / over budget",[["Travel","We're traveling on a *budget* this year."],["Work","The project is over *budget*."],["Shopping","What's your *budget* for the new laptop?"]]],
-["cancel","verb","To decide that something planned will not happen.",["call off","scrap"],"cancel a flight / a subscription / plans",[["Travel","Our flight was *canceled* because of the storm."],["Online","How do I *cancel* my subscription?"],["Friends","Sorry, I have to *cancel* tonight — I'm sick."]]],
-["complain","verb","To say you're unhappy or annoyed about something.",["grumble","protest","moan"],"complain about something / to someone",[["Restaurant","We *complained* because the soup was cold."],["Home","The neighbors *complained* about the noise."],["Work","Stop *complaining* and let's get started!"]]],
-["decent","adjective","Good enough; of acceptable quality.",["fine","OK","reasonable"],"",[["Food","Is there a *decent* pizza place nearby?"],["Work","It's a *decent* salary for a first job."],["Health","Try to get a *decent* night's sleep."]]],
-["definitely","adverb","Certainly; without any doubt.",["certainly","for sure","absolutely"],"",[["Friends","I'm *definitely* coming to your party."],["Travel","You should *definitely* try the street food."],["Shopping","That's *definitely* the better deal."]]],
-["delay","noun / verb","When something happens later than planned.",["holdup","wait","setback"],"sorry for the delay",[["Travel","There's a 30-minute *delay* on our flight."],["Email","Sorry for the *delay* in getting back to you."],["Online","Shipping may be *delayed* because of the holidays."]]],
-["get used to","phrase","To become familiar with something new.",["adapt to","adjust to","settle into"],"get used to + noun / -ing",[["Travel","I can't *get used to* driving on the left."],["Work","You'll *get used to* the new system quickly."],["Home","It took a while to *get used to* living alone."]]],
-["give up","phrasal verb","To stop trying, or to stop doing something.",["quit","stop","abandon"],"give up + -ing",[["Health","My dad finally *gave up* smoking."],["School","Don't *give up* — you're almost there!"],["Customer service","I *gave up* waiting for an email and called them instead."]]],
-["hold on","phrasal verb","To wait for a short time.",["wait","hang on","one moment"],"",[["Phone","*Hold on*, let me get a pen."],["Customer service","Please *hold on* while I check your account."],["Friends","*Hold on* — are you saying you knew all along?"]]],
-["improve","verb","To make or become better.",["get better","develop","enhance"],"",[["School","Watching movies helped me *improve* my listening."],["Work","How can we *improve* customer service?"],["Health","His health has *improved* a lot since the surgery."]]],
-["mess","noun","A dirty or untidy state; or a confusing situation.",["clutter","chaos","disorder"],"make a mess / in a mess",[["Home","Sorry about the *mess* — I didn't expect visitors."],["Work","These files are a *mess*; let's organize them."],["Family","The kids made a huge *mess* in the kitchen."]]],
-["option","noun","A choice.",["choice","alternative","possibility"],"the best option / keep your options open",[["Restaurant","Is there a vegetarian *option*?"],["Shopping","What payment *options* do you have?"],["Work","We have two *options*: wait or start again."]]],
-["rough","adjective","Difficult or unpleasant; also not exact.",["hard","tough","approximate"],"a rough day / a rough idea",[["Work","I've had a *rough* day — let's get takeout."],["Health","You look *rough*. Are you feeling OK?"],["Meeting","Can you give me a *rough* idea of the cost?"]]],
-["drop off","phrasal verb","To take someone or something to a place and leave them there.",["leave","deliver","drop"],"drop someone / something off (at …)",[["Family","I'll *drop the kids off* at school."],["Shopping","I need to *drop off* this package at the post office."],["Travel","Can you *drop me off* at the station?"]]],
-["come up with","phrasal verb","To think of an idea, plan, or answer.",["think of","create","invent"],"come up with an idea / a plan",[["Work","We need to *come up with* a better name."],["Friends","Who *came up with* this idea? It's brilliant."],["School","I couldn't *come up with* anything to write."]]],
-["fair","adjective","Treating people equally or reasonably.",["just","reasonable","even"],"it's not fair (that) … / a fair price",[["Work","It's not *fair* that I always work weekends."],["Family","Cut the cake so it's *fair* for everyone."],["Shopping","That's a *fair* price for a used bike."]]],
-["deal","noun","A good price or offer; or an agreement.",["bargain","offer","agreement"],"a good deal / it's a deal / no big deal",[["Shopping","Fifty percent off? That's a great *deal*."],["Friends","You cook, I'll do the dishes. *Deal*?"],["Work","Being five minutes late isn't a big *deal*."]]],
-["vibe","noun (informal)","The feeling or atmosphere a place or person gives you.",["atmosphere","feel","mood"],"a good / weird / relaxed vibe",[["Restaurant","I love the *vibe* in this café."],["Friends","I got a weird *vibe* from him."],["Travel","The town has a relaxed, beachy *vibe*."]]],
-["pretty","adverb","Fairly; quite (very common in speech).",["fairly","quite","rather"],"pretty good / pretty sure",[["Friends","The movie was *pretty* good."],["Work","I'm *pretty* sure the meeting is at two."],["Travel","It gets *pretty* cold here at night."]]],
-["make it","phrase","To arrive in time; to be able to come; or to succeed.",["get there","attend","succeed"],"can't make it / make it on time",[["Friends","Sorry, I can't *make it* tonight."],["Travel","We *made it* to the airport just in time."],["Work","She worked hard and finally *made it* as a designer."]]],
-["check out","phrasal verb","To look at something interesting; to leave a hotel; or to pay online or in a store.",["look at","explore","leave"],"check something out / check out of a hotel",[["Friends","You have to *check out* this new song."],["Travel","We need to *check out* of the hotel by eleven."],["Online","I added it to my cart but forgot to *check out*."]]]
-];
-
-// Level 2: useful words, a step less common
-const W2 = [
-["postpone","verb","To move an event to a later time.",["delay","put off","push back"],"postpone something until / to …",[["Meeting","Can we *postpone* the meeting until Thursday?"],["Health","The clinic called to *postpone* my appointment."],["Friends","The game was *postponed* because of the rain."]]],
-["reliable","adjective","Can be trusted to work well or do what is expected.",["dependable","trustworthy","consistent"],"a reliable source / car / person",[["Work","She's the most *reliable* person on the team."],["Travel","The trains here are cheap and *reliable*."],["Online","Is this website a *reliable* source of information?"]]],
-["appreciate","verb","To be thankful for something; to understand its value.",["be grateful for","value","thank"],"I'd appreciate it if you could …",[["Email","I'd *appreciate* it if you could reply by Friday."],["Friends","Thanks for helping me move — I really *appreciate* it."],["Travel","You *appreciate* home more after a long trip."]]],
-["hesitate","verb","To pause before doing something because you're unsure.",["pause","hold back","think twice"],"don't hesitate to …",[["Email","If you have any questions, don't *hesitate* to contact me."],["Shopping","I *hesitated* before buying it, and now it's sold out."],["Friends","She didn't *hesitate* for a second when I asked for help."]]],
-["struggle","verb","To find something very difficult to do.",["have trouble","find it hard","battle"],"struggle with … / struggle to do …",[["School","I *struggle* with grammar, but my speaking is OK."],["Home","I *struggle* to wake up when it's still dark outside."],["Money","A lot of families are *struggling* to pay rent."]]],
-["eventually","adverb","In the end, after a long time or after many problems.",["finally","in the end","at last"],"",[["Travel","We got lost, but *eventually* found the hotel."],["Work","It took months, but *eventually* they hired me."],["Home","The cat *eventually* came down from the tree."]]],
-["tend to","verb phrase","To usually do something, or to usually happen.",["usually","often","be inclined to"],"tend to + verb",[["Food","I *tend to* eat too much when I'm stressed."],["Travel","Flights *tend to* be cheaper on Tuesdays."],["Work","Our meetings *tend to* run late."]]],
-["turn down","phrasal verb","To say no to an offer or request; also to lower the volume.",["decline","refuse","reject"],"turn down an offer / an invitation",[["Work","She *turned down* the job because the pay was too low."],["Friends","I hate *turning down* invitations, but I'm exhausted."],["Home","Could you *turn down* the TV? I'm on the phone."]]],
-["straightforward","adjective","Easy to understand or do; also honest and direct.",["simple","clear","direct"],"",[["Work","The instructions were pretty *straightforward*."],["Online","Signing up was quick and *straightforward*."],["Friends","I like him — he's *straightforward* and says what he thinks."]]],
-["overwhelmed","adjective","Feeling that there is too much to handle.",["swamped","overloaded","stressed"],"overwhelmed by / with …",[["Work","I'm a bit *overwhelmed* with emails today."],["School","Lots of new students feel *overwhelmed* in their first week."],["Friends","I was *overwhelmed* by how many people came to my party."]]],
-["priority","noun","Something more important than other things.",["main concern","focus","first thing"],"top priority / make something a priority",[["Work","Fixing this bug is our top *priority*."],["Health","Sleep has to be a *priority* this month."],["Family","My kids are my *priority*."]]],
-["reasonable","adjective","Fair and sensible; also not too expensive.",["fair","sensible","affordable"],"a reasonable price / request / deadline",[["Restaurant","The prices here are very *reasonable*."],["Work","That sounds like a *reasonable* deadline."],["Family","Be *reasonable* — we can't get a dog this week."]]],
-["clarify","verb","To make something clearer or easier to understand.",["explain","clear up","spell out"],"just to clarify, …",[["Meeting","Could you *clarify* what you mean by 'next phase'?"],["Email","Just to *clarify*, is the deadline Monday or Tuesday?"],["School","The teacher *clarified* the rules before the exam."]]],
-["commute","noun / verb","The regular trip between home and work or school.",["journey","trip","travel"],"a long commute / commute to work",[["Work","My *commute* takes about 40 minutes by train."],["Home","Working from home means no *commute*."],["Friends","He *commutes* by bike, even in winter."]]],
-["compromise","noun / verb","An agreement where each side gives up a little.",["middle ground","deal","meet halfway"],"reach a compromise / compromise on …",[["Family","We reached a *compromise*: pizza tonight, vegetables tomorrow."],["Work","Both teams had to *compromise* on the budget."],["Home","Living together means learning to *compromise*."]]],
-["consistent","adjective","Always behaving or happening in the same way.",["steady","regular","reliable"],"consistent with …",[["Health","Being *consistent* matters more than one hard workout a month."],["Work","Use a *consistent* font in all the slides."],["School","Her grades have been *consistent* all year."]]],
-["deserve","verb","To have earned something because of what you did.",["earn","be worthy of","have a right to"],"deserve something / deserve to do …",[["Work","You worked so hard — you *deserve* this promotion."],["Friends","After this week, we *deserve* a night out."],["Customer service","Customers *deserve* a clear answer."]]],
-["encourage","verb","To give someone confidence or support to do something.",["support","motivate","urge"],"encourage someone to do …",[["School","My teacher *encouraged* me to join the debate club."],["Family","We *encourage* the kids to read before bed."],["Work","The company *encourages* staff to share ideas."]]],
-["essential","adjective","Completely necessary; extremely important.",["vital","necessary","key"],"essential for … / the essentials",[["Travel","A passport is *essential* for this trip."],["Work","Good communication is *essential* in this job."],["Shopping","We're only buying the *essentials* this month."]]],
-["exaggerate","verb","To make something sound bigger, better, or worse than it really is.",["overstate","blow out of proportion"],"",[["Friends","He's *exaggerating* — it wasn't a two-hour wait."],["Work","Don't *exaggerate* your skills on your résumé."],["Food","I'm not *exaggerating*, this is the best cake I've ever had."]]],
-["feedback","noun","Opinions about something, given to help improve it.",["comments","response","input"],"give / get feedback on …",[["Work","Thanks for the *feedback* on my presentation."],["Online","Leave us your *feedback* to help us improve."],["School","The teacher gave useful *feedback* on my essay."]]],
-["follow up","phrasal verb","To contact someone again or take more action about something.",["check back","get back to"],"follow up on something / with someone",[["Email","I'm just *following up* on my message from last week."],["Health","The doctor wants to *follow up* in two weeks."],["Work","Can you *follow up* with the supplier about the delivery?"]]],
-["heads-up","noun (informal)","A warning or early notice that something will happen.",["warning","notice","tip-off"],"give someone a heads-up",[["Work","Thanks for the *heads-up* about the system update."],["Friends","Just a *heads-up*: the party starts an hour earlier."],["Travel","Can you give me a *heads-up* before we reach my stop?"]]],
-["in charge of","phrase","Responsible for something or someone.",["responsible for","managing","running"],"be in charge of …",[["Work","Who's *in charge of* the new project?"],["Family","You're *in charge of* the barbecue this year."],["Customer service","I'd like to speak to the person *in charge of* returns."]]],
-["make up for","phrasal verb","To do something good to fix a mistake or a loss.",["compensate","make amends"],"make up for it / lost time",[["Friends","Sorry I missed your birthday — let me *make up for* it with dinner."],["Work","I'll stay late to *make up for* this morning."],["Health","You can't *make up for* lost sleep in one weekend."]]],
-["negotiate","verb","To discuss something to reach an agreement.",["bargain","haggle","work out a deal"],"negotiate a price / a salary / with someone",[["Work","She *negotiated* a higher salary."],["Shopping","At markets, people usually *negotiate* the price."],["Home","We *negotiated* with the landlord to fix the heating."]]],
-["overdue","adjective","Late; not done or paid by the expected time.",["late","past due","behind"],"long overdue",[["Money","My phone bill is two weeks *overdue*."],["School","This library book is *overdue*."],["Friends","This vacation is long *overdue*."]]],
-["point out","phrasal verb","To tell someone about something they may not have noticed.",["mention","highlight","indicate"],"point out that … / point something out",[["Work","Thanks for *pointing out* that error."],["Travel","The guide *pointed out* the oldest building in town."],["Friends","I hate to *point this out*, but we're late."]]],
-["practical","adjective","Useful and sensible in real situations.",["useful","sensible","realistic"],"",[["Shopping","These shoes aren't pretty, but they're *practical*."],["School","I prefer *practical* lessons to theory."],["Family","Let's be *practical* — a small car is easier to park."]]],
-["rely on","phrasal verb","To depend on someone or something.",["depend on","count on","trust"],"rely on someone to do …",[["Work","You can *rely on* Sam to finish on time."],["Travel","We *rely on* our phones for maps."],["Family","My parents *rely on* me to fix their computer."]]],
-["urgent","adjective","Needing attention right away.",["pressing","important","critical"],"",[["Email","Sorry to bother you, but it's *urgent*."],["Health","If it's *urgent*, go to the emergency room."],["Phone","I've got an *urgent* call — give me five minutes."]]],
-["vague","adjective","Not clear or detailed.",["unclear","fuzzy","general"],"a vague idea / memory / answer",[["Work","The instructions were too *vague* to follow."],["Friends","He was really *vague* about where he was last night."],["School","I only have a *vague* memory of that lesson."]]],
-["willing","adjective","Happy or ready to do something if needed.",["ready","prepared","open to"],"willing to do …",[["Work","I'm *willing* to work weekends during the busy season."],["Shopping","Are you *willing* to lower the price a little?"],["Friends","He's always *willing* to help."]]],
-["adjust","verb","To change something a little so it works better or fits.",["adapt","change","tweak"],"adjust to something",[["Travel","It took me a week to *adjust* to the time difference."],["Work","We need to *adjust* the plan for the new budget."],["Home","You can *adjust* the seat height with this lever."]]],
-["assume","verb","To think something is true without checking.",["suppose","presume","take for granted"],"I assumed (that) …",[["Work","I *assumed* the meeting was canceled — sorry!"],["Friends","Don't *assume* everyone eats meat."],["Travel","I *assumed* the price included breakfast, but it didn't."]]],
-["aware","adjective","Knowing about something.",["informed","conscious","mindful"],"aware of … / aware that …",[["Work","Are you *aware* that the office is closed on Friday?"],["Health","I'm trying to be more *aware* of how much sugar I eat."],["Travel","Be *aware* of pickpockets in crowded areas."]]],
-["benefit","noun / verb","An advantage or good result.",["advantage","plus","perk"],"benefit from …",[["Work","Free lunch is one of the *benefits* of this job."],["Health","Everyone can *benefit* from a short daily walk."],["School","Studying abroad has a lot of *benefits*."]]],
-["brief","adjective","Short; lasting only a little time.",["short","quick","concise"],"keep it brief",[["Meeting","I'll keep this *brief* — we only have ten minutes."],["Travel","We made a *brief* stop in Paris."],["Email","Could you send a *brief* summary?"]]],
-["check in","phrasal verb","To register at a hotel or airport; or to contact someone to see how things are.",["register","touch base"],"check in at … / check in with someone",[["Travel","We can *check in* after 3 p.m."],["Work","I'll *check in* with you on Friday to see how it's going."],["Family","Mom texts every evening to *check in*."]]],
-["considerate","adjective","Thinking about other people's feelings and needs.",["thoughtful","kind","caring"],"it's considerate of you to …",[["Home","It was *considerate* of the neighbors to warn us about the party."],["Travel","Be *considerate* and keep your voice down on the train."],["Friends","That's very *considerate* of you, thank you."]]],
-["crucial","adjective","Extremely important; able to decide the result.",["vital","key","critical"],"crucial for / to …",[["Work","The next two weeks are *crucial* for the launch."],["Health","Drinking enough water is *crucial* in hot weather."],["School","This chapter is *crucial* for the exam."]]],
-["delighted","adjective","Very pleased and happy.",["thrilled","very happy","overjoyed"],"delighted to … / delighted with …",[["Email","We are *delighted* to offer you the position."],["Family","Grandma was *delighted* with the flowers."],["Friends","I'd be *delighted* to come!"]]],
-["embarrassed","adjective","Feeling shy or ashamed in front of other people.",["ashamed","self-conscious","red-faced"],"",[["Friends","I was so *embarrassed* when I called her by the wrong name."],["Work","Don't feel *embarrassed* to ask questions."],["Restaurant","My card was declined and I felt really *embarrassed*."]]],
-["grateful","adjective","Feeling thankful.",["thankful","appreciative"],"grateful for something / grateful to someone",[["Email","I'm *grateful* for your patience."],["Family","I'm so *grateful* to my parents for their support."],["Health","After being sick, I'm *grateful* just to feel normal."]]],
-["hectic","adjective","Very busy and full of activity.",["busy","chaotic","crazy"],"a hectic day / week / schedule",[["Work","It's been a *hectic* week at work."],["Family","Mornings are *hectic* with two kids."],["Travel","The airport was *hectic* because of the holiday."]]],
-["occasionally","adverb","Sometimes, but not often.",["sometimes","now and then","once in a while"],"",[["Food","I eat fast food *occasionally*, maybe once a month."],["Work","I *occasionally* work from home on Fridays."],["Friends","We still talk *occasionally*."]]],
-["otherwise","adverb","If not; or else. Also: apart from that.",["or else","if not","apart from that"],"",[["Travel","Leave now; *otherwise* you'll miss the train."],["Health","My knee hurts, but *otherwise* I'm fine."],["Work","Hurry up, *otherwise* we'll be late for the meeting."]]],
-["meanwhile","adverb","At the same time; while something else is happening.",["in the meantime","at the same time"],"",[["Home","I'll cook. *Meanwhile*, can you set the table?"],["Work","The new laptop arrives Monday; *meanwhile*, use this one."],["Travel","*Meanwhile*, the others were waiting at the wrong gate."]]],
-["persuade","verb","To make someone agree to do something by giving reasons.",["convince","talk into","win over"],"persuade someone to do …",[["Friends","She *persuaded* me to try karaoke."],["Work","We need to *persuade* the client that this is the best option."],["Family","I finally *persuaded* Dad to buy a new phone."]]],
-["progress","noun","Improvement or movement toward a goal.",["improvement","headway","development"],"make progress",[["School","You've made great *progress* with your English!"],["Work","Any *progress* on the report?"],["Health","The physical therapist is happy with my *progress*."]]],
-["regret","verb / noun","To feel sorry about something you did or didn't do.",["be sorry","wish you hadn't"],"regret + -ing / regret not + -ing",[["Food","I *regret* eating that third slice of pizza."],["Travel","I *regret* not visiting Japan when I had the chance."],["Email","We *regret* to inform you that the event is canceled."]]],
-["relieved","adjective","Happy because something worrying has ended or didn't happen.",["glad","reassured","thankful"],"relieved to … / relieved that …",[["School","I was so *relieved* when I passed the exam."],["Health","We were *relieved* to hear the results were normal."],["Travel","I was *relieved* to find my bag at the hotel."]]],
-["reluctant","adjective","Not wanting to do something.",["unwilling","hesitant","resistant"],"reluctant to do …",[["Work","He was *reluctant* to share his ideas in the meeting."],["Family","The kids were *reluctant* to leave the park."],["Money","Many people are *reluctant* to spend money right now."]]],
-["reschedule","verb","To change the time of a planned event.",["move","rearrange","push back"],"reschedule for / to …",[["Meeting","Could we *reschedule* for next Tuesday?"],["Health","I need to *reschedule* my dentist appointment."],["Friends","Rain again! Let's *reschedule* the picnic."]]],
-["routine","noun","The usual order in which you do things.",["habit","schedule","pattern"],"daily / morning / bedtime routine",[["Health","Exercise is part of my morning *routine*."],["Family","Kids sleep better with a bedtime *routine*."],["Work","It's just a *routine* check — nothing to worry about."]]],
-["approximately","adverb","Close to an exact number, but not exactly.",["about","around","roughly"],"",[["Travel","The flight takes *approximately* three hours."],["Work","*Approximately* 200 people signed up."],["Shopping","It costs *approximately* fifty dollars."]]],
-["estimate","noun / verb","A guess of a number or amount, based on information.",["rough guess","quote","calculate roughly"],"a rough estimate / estimate how long …",[["Home","The plumber gave us an *estimate* of $300."],["Work","Can you *estimate* how long this will take?"],["Travel","The app *estimates* we'll arrive at 5:15."]]],
-["familiar","adjective","Known or recognized from before.",["known","recognizable"],"familiar with … / look familiar",[["Friends","Your face looks *familiar* — have we met?"],["Work","Are you *familiar* with Excel?"],["Travel","It was nice to hear a *familiar* language abroad."]]],
-["frustrated","adjective","Annoyed because you can't do or change something.",["annoyed","fed up","irritated"],"frustrated with / by …",[["Online","I get so *frustrated* when the Wi-Fi keeps dropping."],["School","Don't get *frustrated* — everyone makes mistakes."],["Customer service","I'm *frustrated* because nobody answers the phone."]]],
-["impressive","adjective","So good that people admire it.",["amazing","remarkable","striking"],"",[["Work","Your presentation was really *impressive*."],["Travel","The view from the top is *impressive*."],["Food","Wow, you made this yourself? *Impressive*!"]]],
-["insist","verb","To say firmly that something must happen or is true.",["demand","be firm about","maintain"],"insist on + -ing / insist (that) …",[["Restaurant","My friend *insisted* on paying for dinner."],["Family","Mom *insists* that we take our shoes off inside."],["Work","He *insists* the numbers are correct."]]],
-["keep up with","phrasal verb","To stay at the same speed or level as someone or something.",["keep pace with","stay on top of"],"keep up with someone / the news",[["Health","I can't *keep up with* her when we run."],["Online","It's hard to *keep up with* all the group chats."],["School","I read the news to *keep up with* current events."]]],
-["opportunity","noun","A chance to do something good.",["chance","opening","possibility"],"take the opportunity to …",[["Work","This job is a great *opportunity* to learn."],["Travel","If you get the *opportunity* to visit Kyoto, go!"],["Email","Thank you for the *opportunity* to interview."]]],
-["obvious","adjective","Easy to see or understand.",["clear","plain","evident"],"it's obvious (that) …",[["Work","The answer seems *obvious* now."],["Friends","It's *obvious* that he likes you."],["Shopping","They're the same, so the cheaper one is the *obvious* choice."]]],
-["punctual","adjective","Arriving or doing something at the agreed time.",["on time","prompt"],"",[["Work","Please be *punctual* — the client hates waiting."],["Travel","Trains in Japan are famously *punctual*."],["Friends","He's never *punctual*, so I tell him to come 30 minutes early."]]],
-["efficient","adjective","Working well without wasting time or energy.",["effective","productive","streamlined"],"",[["Work","There must be a more *efficient* way to do this."],["Home","This new washing machine is more *efficient*."],["Travel","The metro is the most *efficient* way to get around."]]],
-["flexible","adjective","Able to change easily.",["adaptable","open","easygoing"],"flexible hours / a flexible ticket",[["Work","My job has *flexible* hours."],["Friends","I'm *flexible* — any day this week works."],["Travel","Book a *flexible* ticket in case your plans change."]]],
-["frankly","adverb","Used when you say honestly what you think.",["honestly","to be honest"],"",[["Friends","*Frankly*, I don't think he's good for you."],["Work","*Frankly*, we don't have time for this."],["Shopping","*Frankly*, it's not worth the money."]]],
-["keen","adjective","Very interested or eager.",["eager","enthusiastic","into"],"keen on … / keen to do …",[["Friends","I'm not very *keen* on horror movies."],["Work","She's *keen* to learn new skills."],["Travel","Are you *keen* to go hiking tomorrow?"]]],
-["look into","phrasal verb","To try to find out more about something.",["investigate","check out","examine"],"look into a problem / options",[["Customer service","I'll *look into* the problem and call you back."],["Travel","We're *looking into* flights to Bali."],["Money","You should *look into* cheaper phone plans."]]],
-["reach out","phrasal verb","To contact someone, especially to offer or ask for help.",["contact","get in touch"],"reach out to someone",[["Email","Feel free to *reach out* if you need anything."],["Friends","If you're feeling down, *reach out* to me."],["Work","A recruiter *reached out* to me online last week."]]]
-];
-
-// Level 3: rarer words that make you sound sharp
-const W3 = [
-["meticulous","adjective","Showing great attention to every detail; very careful.",["thorough","careful","precise"],"meticulous about …",[["Work","She's *meticulous* about checking every number before sending a report."],["Money","He keeps a *meticulous* record of every bill he pays."],["Travel","Our *meticulous* planning paid off — every connection worked."]]],
-["candid","adjective","Honest and direct, even about uncomfortable things.",["frank","honest","open"],"be candid with someone / a candid photo",[["Work","Thanks for being *candid* about the problems with the project."],["Friends","To be *candid*, I don't think that job is right for you."],["Family","My favorite wedding photos are the *candid* ones."]]],
-["nuance","noun","A small, subtle difference in meaning, feeling, or tone.",["subtlety","shade","fine distinction"],"the nuances of …",[["School","It takes years to understand the *nuances* of a language."],["Email","Email loses a lot of *nuance*, so let's talk on the phone."],["Restaurant","This coffee has a nice *nuance* of chocolate."]]],
-["pragmatic","adjective","Dealing with things in a practical, realistic way.",["practical","realistic","sensible"],"a pragmatic approach / solution",[["Work","Let's be *pragmatic* and fix the biggest problem first."],["Money","Buying a used car was the *pragmatic* choice."],["Family","My mom is very *pragmatic* — she always has a plan B."]]],
-["mitigate","verb","To make something bad less serious or less harmful.",["reduce","lessen","ease"],"mitigate the risk / the damage",[["Work","We added backups to *mitigate* the risk of losing data."],["Health","Stretching before a run helps *mitigate* the risk of injury."],["Travel","Travel insurance can *mitigate* the cost of a canceled trip."]]],
-["ambivalent","adjective","Having mixed feelings about something.",["undecided","torn","uncertain"],"ambivalent about …",[["Work","I'm *ambivalent* about the promotion — more money, but longer hours."],["Friends","She's *ambivalent* about moving to a new city."],["Food","I'm *ambivalent* about spicy food: I like it, but it doesn't like me."]]],
-["resilient","adjective","Able to recover quickly from difficulties.",["tough","strong","adaptable"],"",[["Family","Kids are more *resilient* than we think."],["Work","We need a more *resilient* system that doesn't crash under pressure."],["Health","Regular exercise makes you more *resilient* to stress."]]],
-["inevitable","adjective","Certain to happen; impossible to avoid.",["unavoidable","certain","bound to happen"],"it was inevitable that …",[["Work","Some delays are *inevitable* on a project this big."],["Travel","Getting a little lost in a new city is *inevitable*."],["Friends","It was *inevitable* that they'd break up — they argued all the time."]]],
-["scrutinize","verb","To examine something very carefully.",["examine","inspect","study closely"],"",[["Work","The manager *scrutinized* every line of the budget."],["Money","Always *scrutinize* a contract before you sign it."],["Online","Reviewers *scrutinize* every new phone for flaws."]]],
-["concise","adjective","Short and clear, without extra words.",["brief","to the point","succinct"],"",[["Email","Keep your email *concise* — people won't read a long one."],["School","Your essay is good, but try to be more *concise*."],["Meeting","She gave a *concise* summary of the problem in two minutes."]]],
-["deteriorate","verb","To become worse.",["worsen","decline","go downhill"],"",[["Health","His condition *deteriorated* overnight, so we took him to the hospital."],["Travel","The weather *deteriorated* as we climbed the mountain."],["Work","Communication between the two teams has *deteriorated*."]]],
-["ubiquitous","adjective","Seeming to be everywhere.",["everywhere","widespread","omnipresent"],"",[["Online","Smartphones are now *ubiquitous*."],["Travel","Coffee shops are *ubiquitous* in this city."],["Food","Avocado toast became *ubiquitous* on brunch menus."]]],
-["jeopardize","verb","To put something at risk.",["endanger","risk","threaten"],"jeopardize your chances / the deal",[["Work","Missing this deadline could *jeopardize* the whole deal."],["Health","Don't *jeopardize* your recovery by going back to the gym too soon."],["School","Cheating could *jeopardize* your chances of graduating."]]],
-["tentative","adjective","Not yet certain or final; also hesitant.",["provisional","unconfirmed","hesitant"],"a tentative plan / date",[["Meeting","Let's set a *tentative* date and confirm next week."],["Travel","Our plans are *tentative* until we get our visas."],["Outdoors","He took a *tentative* first step onto the ice."]]],
-["feasible","adjective","Possible and practical to do.",["doable","workable","realistic"],"is it feasible to …?",[["Work","Is it *feasible* to finish this by Friday?"],["Travel","Visiting three cities in two days isn't really *feasible*."],["Money","Buying a house next year might be *feasible* if we save hard."]]],
-["discrepancy","noun","A difference between things that should be the same.",["mismatch","inconsistency","gap"],"a discrepancy between A and B",[["Money","There's a *discrepancy* between my receipt and my bank statement."],["Work","Can you explain the *discrepancy* in these two reports?"],["Shopping","I noticed a *discrepancy* between the shelf price and the checkout price."]]],
-["articulate","adjective / verb","Able to express ideas clearly; or to put an idea into clear words.",["eloquent","clear","express"],"",[["Work","She's very *articulate* in meetings."],["Friends","I couldn't *articulate* why, but something felt wrong."],["School","Try to *articulate* your main argument in one sentence."]]],
-["alleviate","verb","To make pain or a problem less severe.",["relieve","ease","reduce"],"",[["Health","This cream should *alleviate* the itching."],["Work","Hiring two more people will *alleviate* the pressure on the team."],["Travel","The new bus routes are meant to *alleviate* traffic downtown."]]],
-["diligent","adjective","Hardworking and careful.",["hardworking","thorough","conscientious"],"diligent about …",[["School","She's a *diligent* student who never misses a class."],["Work","Thanks to *diligent* testing, we found the bug early."],["Money","Being *diligent* about tracking expenses helped me save."]]],
-["versatile","adjective","Able to be used for, or able to do, many different things.",["adaptable","all-round","flexible"],"",[["Shopping","A black jacket is *versatile* — you can wear it anywhere."],["Food","Eggs are one of the most *versatile* ingredients."],["Work","We need a *versatile* designer who can also write."]]],
-["plausible","adjective","Seeming likely to be true.",["believable","likely","credible"],"a plausible explanation / excuse",[["Work","That's a *plausible* explanation for the drop in sales."],["Friends","His excuse sounded *plausible*, but I wasn't sure."],["Online","Scam emails often look very *plausible*."]]],
-["elaborate","verb / adjective","To give more details; or detailed and complicated.",["expand on","explain more","detailed"],"elaborate on …",[["Meeting","Could you *elaborate* on that last point?"],["Food","They cooked an *elaborate* five-course dinner."],["School","Good answer — can you *elaborate* a little?"]]],
-["procrastinate","verb","To keep delaying something you should do.",["put off","stall","delay"],"",[["School","I always *procrastinate* until the night before the exam."],["Work","Stop *procrastinating* and just send the email."],["Home","I've been *procrastinating* on cleaning the garage for months."]]],
-["compelling","adjective","Very interesting, or very convincing.",["convincing","persuasive","gripping"],"a compelling reason / argument / story",[["Work","She made a *compelling* case for hiring more staff."],["Free time","The show is so *compelling* that I watched the whole season in a weekend."],["Money","Lower fees are a *compelling* reason to switch banks."]]],
-["subtle","adjective","Not obvious; small but noticeable.",["slight","delicate","understated"],"a subtle hint / difference",[["Friends","She dropped a few *subtle* hints about her birthday."],["Food","There's a *subtle* taste of lemon in the sauce."],["Work","The new design has some *subtle* improvements."]]],
-["anticipate","verb","To expect something and prepare for it.",["expect","foresee","predict"],"",[["Work","We *anticipate* a busy holiday season."],["Travel","*Anticipate* long lines at security and arrive early."],["Customer service","Good service means *anticipating* what customers need."]]],
-["convey","verb","To communicate an idea or feeling.",["communicate","express","get across"],"convey a message / your thanks",[["Online","It's hard to *convey* tone in a text message."],["Work","This chart *conveys* the data clearly."],["Family","Please *convey* my thanks to your parents."]]],
-["prone to","adjective phrase","Likely to suffer from or do something (usually something bad).",["likely to","inclined to","susceptible to"],"prone to + noun / -ing",[["Health","I'm *prone to* headaches when I don't sleep enough."],["Home","This old car is *prone to* breaking down."],["Work","Tired people are more *prone to* mistakes."]]],
-["inadvertently","adverb","By accident; without meaning to.",["accidentally","unintentionally","by mistake"],"",[["Email","I *inadvertently* sent the email to the whole company."],["Friends","I think I *inadvertently* offended her."],["Online","I *inadvertently* deleted all my photos."]]],
-["gauge","verb","To judge or measure something, such as a feeling or amount.",["judge","assess","measure"],"gauge someone's reaction / interest",[["Work","Let's send a survey to *gauge* interest in the event."],["Friends","It's hard to *gauge* how he feels over text."],["Restaurant","The waiter tried to *gauge* how spicy we wanted it."]]],
-["hinder","verb","To make something slower or harder to do.",["hold back","obstruct","slow down"],"",[["Work","Constant meetings *hinder* real work."],["Travel","Snow *hindered* our drive through the mountains."],["Health","Stress can *hinder* your recovery."]]],
-["intuitive","adjective","Easy to use or understand without being taught; based on feeling.",["user-friendly","instinctive","natural"],"",[["Online","The app is so *intuitive* that my grandma uses it."],["Work","She has an *intuitive* sense of what customers want."],["Home","The new TV remote isn't very *intuitive*."]]],
-["obsolete","adjective","No longer used because something newer exists.",["outdated","out of date","old-fashioned"],"",[["Work","Our software is almost *obsolete*."],["Shopping","Don't buy that charger — it'll be *obsolete* next year."],["Home","Fax machines are basically *obsolete*."]]],
-["reciprocate","verb","To give or do something in return.",["return the favor","repay","respond in kind"],"",[["Friends","They invited us to dinner, so we should *reciprocate*."],["Work","If you help other teams, they'll usually *reciprocate*."],["Family","The baby smiled at me, and I couldn't help *reciprocating*."]]],
-["proactive","adjective","Acting early to prevent problems instead of waiting for them.",["forward-thinking","taking initiative","preventive"],"be proactive about …",[["Work","Be *proactive* — tell the client about the delay before they ask."],["Health","Regular checkups are a *proactive* way to stay healthy."],["Home","We were *proactive* and fixed the roof before winter."]]],
-["adamant","adjective","Refusing to change your opinion.",["firm","determined","insistent"],"adamant that … / adamant about …",[["Family","Dad was *adamant* that we leave by six."],["Work","The client is *adamant* about the deadline."],["Friends","She's *adamant* that she saw a ghost."]]],
-["dubious","adjective","Doubtful; possibly not honest, safe, or good.",["doubtful","suspicious","questionable"],"dubious about …",[["Online","That website looks *dubious* — don't enter your card details."],["Food","That leftover sushi looks *dubious*."],["Work","I'm *dubious* about whether this plan will work."]]],
-["lenient","adjective","Not strict when judging or punishing.",["easygoing","forgiving","soft"],"lenient with someone / about something",[["School","Our teacher is *lenient* about late homework."],["Family","Grandparents are always more *lenient* than parents."],["Work","The company is *lenient* about working hours."]]],
-["tedious","adjective","Boring because it's long or repetitive.",["boring","dull","monotonous"],"",[["Work","Entering all this data by hand is *tedious*."],["Home","Ironing shirts is so *tedious*."],["Travel","The *tedious* part of flying is waiting at the airport."]]],
-["endeavor","noun / verb","A serious attempt to do something difficult; or to try hard.",["attempt","effort","undertaking"],"future endeavors / endeavor to …",[["Email","We wish you success in all your future *endeavors*."],["Work","Starting a business is a risky *endeavor*."],["Customer service","We *endeavor* to answer every question within one day."]]],
-["contingency","noun","Something that might happen, or a plan ready for it.",["possibility","backup","eventuality"],"a contingency plan",[["Work","Do we have a *contingency* plan if the server fails?"],["Travel","Keep some cash as a *contingency* in case your card doesn't work."],["Money","Add 10% to the budget for *contingencies*."]]],
-["reiterate","verb","To say something again, for emphasis.",["repeat","restate","stress"],"",[["Meeting","Let me *reiterate*: the deadline will not move."],["Email","I'd like to *reiterate* how much we value your feedback."],["Family","Mom *reiterated* that we had to be home by ten."]]],
-["apprehensive","adjective","A little worried about something that is going to happen.",["uneasy","anxious","nervous"],"apprehensive about …",[["Work","I'm a little *apprehensive* about presenting to the CEO."],["Health","Many people feel *apprehensive* before surgery."],["Travel","She was *apprehensive* about traveling alone."]]],
-["indispensable","adjective","So important or useful that you can't manage without it.",["essential","vital","crucial"],"indispensable to / for …",[["Work","After ten years, she's *indispensable* to the team."],["Travel","Good walking shoes are *indispensable* in Rome."],["Home","My rice cooker has become *indispensable*."]]],
-["complacent","adjective","Too pleased with how things are, so you stop trying or being careful.",["self-satisfied","careless","smug"],"get complacent about …",[["Work","We're doing well, but we can't get *complacent*."],["Health","Don't get *complacent* about your diet just because you've lost weight."],["Online","People get *complacent* about passwords until they get hacked."]]],
-["coherent","adjective","Clear, logical, and easy to follow.",["logical","clear","consistent"],"",[["School","Your essay needs a more *coherent* structure."],["Work","We need a *coherent* plan before we talk to investors."],["Friends","I was so tired I could barely form a *coherent* sentence."]]],
-["arbitrary","adjective","Based on chance or someone's whim, not on a reason.",["random","unjustified","unreasonable"],"",[["Work","The deadline feels *arbitrary* — why Friday?"],["School","The rules seemed *arbitrary* to the students."],["Travel","Airline baggage fees often seem *arbitrary*."]]],
-["haphazard","adjective","Done without any order or plan.",["random","disorganized","careless"],"",[["Work","Files were saved in a *haphazard* way, so nobody could find anything."],["Home","Books were piled in a *haphazard* stack on the floor."],["Travel","Our trip was a bit *haphazard*, but that made it fun."]]],
-["rapport","noun","A friendly relationship where people understand each other well.",["connection","bond","understanding"],"build rapport with someone",[["Work","Good salespeople build *rapport* quickly."],["School","She has a great *rapport* with her students."],["Health","It helps to have a good *rapport* with your doctor."]]],
-["ambiguous","adjective","Having more than one possible meaning.",["unclear","open to interpretation","equivocal"],"",[["Email","His reply was *ambiguous* — was that a yes or a no?"],["Work","Please rewrite this sentence; it's *ambiguous*."],["Free time","The movie has an *ambiguous* ending."]]],
-["replenish","verb","To fill something up again.",["refill","restock","top up"],"",[["Home","Time to *replenish* the coffee supply."],["Health","Drink water to *replenish* the fluids you lost."],["Shopping","The store *replenishes* its shelves every morning."]]],
-["lucrative","adjective","Making a lot of money.",["profitable","well-paid","rewarding"],"",[["Work","Consulting can be very *lucrative*."],["Money","Renting out the spare room turned out to be *lucrative*."],["Friends","He quit a *lucrative* job to become a teacher."]]],
-["amenable","adjective","Willing to accept an idea or be persuaded.",["open","agreeable","willing"],"amenable to …",[["Work","The client seems *amenable* to a later deadline."],["Family","Dad is usually *amenable* to pizza night."],["Home","The landlord was *amenable* to us getting a cat."]]],
-["sporadic","adjective","Happening sometimes, not regularly.",["occasional","irregular","scattered"],"",[["Online","The Wi-Fi has been *sporadic* all day."],["Travel","There were *sporadic* showers all afternoon."],["Friends","We've only had *sporadic* contact since college."]]],
-["exacerbate","verb","To make a bad situation worse.",["worsen","aggravate","intensify"],"",[["Health","Scratching will only *exacerbate* the rash."],["Work","Cutting staff would *exacerbate* the delays."],["Friends","Arguing over text just *exacerbates* things."]]],
-["facilitate","verb","To make a process easier, or to help it happen.",["help","enable","make easier"],"facilitate a meeting / a discussion",[["Meeting","Who's going to *facilitate* the workshop?"],["Online","The new app *facilitates* sharing files between teams."],["Travel","An e-visa *facilitates* entry into the country."]]],
-["inherent","adjective","Existing as a natural, permanent part of something.",["built-in","natural","intrinsic"],"inherent in …",[["Work","There's always some risk *inherent* in a new product."],["Money","Every investment has *inherent* risks."],["Travel","Delays are *inherent* in winter travel."]]],
-["vindicated","adjective","Proved right after other people doubted you.",["proved right","justified","cleared"],"feel vindicated",[["Work","When sales doubled, I felt *vindicated*."],["Restaurant","She felt *vindicated* when the place she picked got a great review."],["Family","Grandpa was *vindicated* — it did rain, just like he said."]]],
-["impeccable","adjective","Perfect; without any faults.",["flawless","perfect","spotless"],"impeccable taste / service / English",[["Restaurant","The service was *impeccable*."],["Work","Her English is *impeccable*."],["Shopping","He has *impeccable* taste in clothes."]]],
-["pertinent","adjective","Directly related to the topic; relevant.",["relevant","applicable","to the point"],"pertinent to …",[["Meeting","Please keep your questions *pertinent* to today's topic."],["Email","I've attached all the *pertinent* documents."],["School","That's a *pertinent* question — let's discuss it."]]]
-];
-
 const LEVELS = [
   { name: "Everyday", note: "used all the time", words: W1 },
   { name: "Useful", note: "a step up", words: W2 },
@@ -561,8 +383,69 @@ document.addEventListener("touchend", e => {
 }, { passive: true });
 
 // Roll over to the new day's words if the page stays open past midnight.
+// Streak: count the days in a row you've opened the app.
+function readDays() { try { return JSON.parse(localStorage.getItem("tad-days") || "[]"); } catch (e) { return []; } }
+function recordVisit() {
+  const today = dayIndex(new Date());
+  const days = new Set(readDays());
+  days.add(today);
+  const kept = [...days].filter(d => d > today - 400).sort((a, b) => a - b);
+  try { localStorage.setItem("tad-days", JSON.stringify(kept)); } catch (e) {}
+  let streak = 0;
+  while (days.has(today - streak)) streak++;
+  const el = $("streak");
+  el.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.6 3.2 2.4 4.9 4 6.6 1.6 1.7 3 3.6 3 6.4a7 7 0 0 1-14 0c0-2.4 1-4.2 2.4-5.6.2 1.6.9 2.8 2.1 3.4C9 9.6 10.2 5.4 12 2z"/></svg>'
+    + `<span>${streak}-day streak</span>`;
+  el.hidden = false;
+}
+
+// Roll over to the new day's words if the app stays open past midnight or comes back from the background.
 let lastDay = dayIndex(new Date());
-setInterval(() => { const d = dayIndex(new Date()); if (d !== lastDay) { lastDay = d; if (offset === 0) render(); } }, 60000);
+function checkDay() {
+  const d = dayIndex(new Date());
+  if (d !== lastDay) { lastDay = d; recordVisit(); if (offset === 0) render(); }
+}
+setInterval(checkDay, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDay(); });
+
+// Home-screen install (only on the real site, which has a manifest).
+const hasManifest = !!document.querySelector('link[rel="manifest"]');
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installDismissed = false;
+try { installDismissed = localStorage.getItem("tad-install-dismissed") === "1"; } catch (e) {}
+let deferredPrompt = null;
+function showInstall(how, withButton) {
+  if (!hasManifest || isStandalone || installDismissed) return;
+  $("install-how").textContent = how;
+  $("install-btn").hidden = !withButton;
+  $("install").hidden = false;
+}
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isIOS) showInstall("In Safari, tap the Share button, then \u201cAdd to Home Screen\u201d.", false);
+else if (/Android/.test(navigator.userAgent)) showInstall("Open the browser menu (\u22ee) and tap \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.", false);
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  showInstall("Opens full screen like a normal app and works offline.", true);
+});
+$("install-btn").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  try { await deferredPrompt.userChoice; } catch (e) {}
+  deferredPrompt = null;
+  $("install").hidden = true;
+});
+$("install-close").addEventListener("click", () => {
+  $("install").hidden = true;
+  try { localStorage.setItem("tad-install-dismissed", "1"); } catch (e) {}
+});
+window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+
+if (hasManifest && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+recordVisit();
 
 render();
 </script>
